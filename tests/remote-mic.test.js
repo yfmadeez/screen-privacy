@@ -14,7 +14,7 @@ http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   res.setHeader('Access-Control-Allow-Origin', '*');
   if (url.pathname.startsWith('/mic/')) {
-    const file = path.join(__dirname, '..', 'mic', path.basename(url.pathname) || 'index.html');
+    const file = path.join(__dirname, '..', 'mic', url.pathname.slice('/mic/'.length) || 'index.html');
     res.setHeader('Content-Type', { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }[path.extname(file)]);
     res.end(fs.readFileSync(file));
   } else if (req.method === 'POST') {

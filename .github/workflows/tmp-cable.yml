@@ -25,3 +25,4 @@ jobs:
           npm install --no-save --prefix $env:RUNNER_TEMP playwright-core@1 | Out-Null
           $env:NODE_PATH = "$env:RUNNER_TEMP\node_modules"; Start-Sleep 4
           node tests\tmp-cable.js; exit $LASTEXITCODE
+# again
