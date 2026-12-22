@@ -1,0 +1,27 @@
+name: tmp-cable
+on: {push: {paths: ['.github/workflows/tmp-cable.yml']}}
+jobs:
+  x:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    defaults: {run: {shell: powershell}}
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          Set-Service Audiosrv -StartupType Automatic; Start-Service Audiosrv; Get-Service Audiosrv, AudioEndpointBuilder
+          $z="$env:RUNNER_TEMP\c.zip"; Invoke-WebRequest 'https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip' -OutFile $z -UseBasicParsing
+          (Get-FileHash $z).Hash; Expand-Archive $z "$env:RUNNER_TEMP\c"
+          $sig = Get-AuthenticodeSignature "$env:RUNNER_TEMP\c\VBCABLE_Setup_x64.exe"; $sig.Status; $sig.SignerCertificate.Subject
+          $cat = Get-AuthenticodeSignature "$env:RUNNER_TEMP\c\vbaudio_cable64_win10.cat"; $cat.SignerCertificate.Subject
+          Export-Certificate -Cert $cat.SignerCertificate -FilePath "$env:RUNNER_TEMP\p.cer" | Out-Null; certutil -addstore TrustedPublisher "$env:RUNNER_TEMP\p.cer" | Select-Object -Last 1
+          $p = Start-Process "$env:RUNNER_TEMP\c\VBCABLE_Setup_x64.exe" -ArgumentList '-i','-h' -PassThru; if (-not $p.WaitForExit(90000)) { 'setup still open' }
+          Start-Sleep 3; Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
+      - run: |
+          .\install-mic.ps1 -Yes
+          Start-Sleep 3
+          Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'powershell.exe' -and $_.CommandLine -like '*\remote-mic.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+          (Get-Content config.ini) -replace '^MicPage=.*', 'MicPage=http://localhost:8080/mic/' -replace '^MicServer=.*', 'MicServer=http://localhost:8080' | Set-Content config.ini
+          Start-Process powershell -ArgumentList "-NoProfile -STA -ExecutionPolicy Bypass -File .\remote-mic.ps1 -Hidden -DataDir $env:RUNNER_TEMP\mic -BrowserArgs --remote-debugging-port=9333"
+          npm install --no-save --prefix $env:RUNNER_TEMP playwright-core@1 | Out-Null
+          $env:NODE_PATH = "$env:RUNNER_TEMP\node_modules"; Start-Sleep 4
+          node tests\tmp-cable.js; exit $LASTEXITCODE
