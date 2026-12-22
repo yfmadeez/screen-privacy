@@ -1,7 +1,7 @@
 <#
   Screen Privacy - installer. Run via install.bat (double-click). Safe to run again any time.
-  Options:  -Yes            answer "yes" to the AutoHotkey download question
-            -SkipAutoHotkey don't install AutoHotkey; use Windows hotkeys instead
+  Options:  -Yes            no questions: keep hotkeys, install AutoHotkey if Hotkeys=autohotkey
+            -SkipAutoHotkey never install AutoHotkey (falls back to the built-in mode)
 #>
 param([switch]$Yes, [switch]$SkipAutoHotkey)
 $ErrorActionPreference = 'Stop'
@@ -70,15 +70,23 @@ function Find-AutoHotkey {
     return $null
 }
 
-$mode = (Get-Cfg 'Hotkeys' 'autohotkey').ToLower()
+function Test-Builtin {
+    # Checks that the built-in companion can start here (some locked-down PCs restrict PowerShell)
+    try {
+        $p = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$dir\companion.ps1`"", '-Test' -Wait -PassThru -WindowStyle Hidden
+        return $p.ExitCode -eq 0
+    } catch { return $false }
+}
+
+$mode = (Get-Cfg 'Hotkeys' 'builtin').ToLower()
 $ahkExe = $null
 if ($mode -eq 'autohotkey') {
     $ahkExe = Find-AutoHotkey
     if (-not $ahkExe -and -not $SkipAutoHotkey) {
-        Write-Host 'AutoHotkey v2 is not installed. It is optional, but it makes the hotkeys instant'
-        Write-Host 'and shows the on-screen "SCREEN DARK" badge. Without it, Windows hotkeys are used.'
+        Write-Host 'Hotkeys=autohotkey, but AutoHotkey v2 is not installed.'
         Write-Host ''
         Write-Host '>>> QUESTION: Download and install AutoHotkey v2 from autohotkey.com now? Type Y or N, then Enter.' -ForegroundColor Yellow
+        Write-Host '    (N is fine: the built-in mode has the same features and needs nothing extra.)'
         $answer = if ($Yes) { 'y' } else { Read-Host '[Y/N]' }
         if ($answer -match '^[Yy]') {
             try {
@@ -94,7 +102,17 @@ if ($mode -eq 'autohotkey') {
         }
     }
     if (-not $ahkExe) {
-        Write-Host 'Using Windows hotkeys instead (Hotkeys=windows saved to config.ini).' -ForegroundColor Yellow
+        Write-Host 'Using the built-in mode instead (Hotkeys=builtin saved to config.ini).' -ForegroundColor Yellow
+        Set-Cfg 'Hotkeys' 'builtin'
+        $mode = 'builtin'
+    }
+}
+if ($mode -eq 'builtin') {
+    if (Test-Builtin) {
+        Write-Host 'Built-in mode: instant hotkeys, tray icon and "SCREEN DARK" badge - nothing extra to install.'
+    } else {
+        Write-Host 'The built-in mode cannot run on this PC (PowerShell is restricted here).' -ForegroundColor Yellow
+        Write-Host 'Using Windows hotkeys instead (Hotkeys=windows saved to config.ini): no badge or tray icon.' -ForegroundColor Yellow
         Set-Cfg 'Hotkeys' 'windows'
         $mode = 'windows'
     }
@@ -157,19 +175,32 @@ New-Shortcut (Join-Path $desk 'Screen OFF.lnk') 'Screen OFF.bat' $hkDark "$env:W
 New-Shortcut (Join-Path $desk 'Screen ON.lnk')  'Screen ON.bat'  $hkOn   ''
 New-Shortcut (Join-Path $dir  'Go Dark.lnk')    'Screen OFF.bat' ''      "$env:WINDIR\System32\imageres.dll,96"
 
-# Stop any running copy of hotkeys.ahk before (re)starting or removing it
-Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'AutoHotkey*' -and $_.CommandLine -like '*hotkeys.ahk*' } |
-    ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+# Stop any running hotkeys.ahk / companion before (re)starting or removing them
+Get-CimInstance Win32_Process | Where-Object {
+    ($_.Name -like 'AutoHotkey*' -and $_.CommandLine -like '*hotkeys.ahk*') -or
+    ($_.Name -like 'powershell*' -and $_.CommandLine -like '*companion.ps1*' -and $_.ProcessId -ne $PID)
+} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 
-if ($mode -eq 'autohotkey') {
-    $s = $ws.CreateShortcut($ahkLnk)
-    $s.TargetPath = $ahkExe; $s.Arguments = "`"$dir\hotkeys.ahk`""; $s.WorkingDirectory = $dir; $s.Save()
-    Start-Process $ahkExe -ArgumentList "`"$dir\hotkeys.ahk`"" -WorkingDirectory $dir
-    Write-Host "AutoHotkey hotkeys: $(Get-Cfg 'HotkeyDark' 'Ctrl+Alt+F') = dark, $(Get-Cfg 'HotkeyOn' 'Ctrl+Alt+O') = on (start automatically at sign-in)."
-} else {
-    if (Test-Path $ahkLnk) { Remove-Item $ahkLnk -Force }
-    if ($mode -eq 'windows') { Write-Host "Windows hotkeys: $hkDark = dark, $hkOn = on." }
-    else { Write-Host 'No hotkeys (Hotkeys=none). Use the desktop shortcuts.' }
+$compLnk = Join-Path $startup 'Screen privacy companion.lnk'
+if ($mode -ne 'autohotkey' -and (Test-Path $ahkLnk))  { Remove-Item $ahkLnk -Force }
+if ($mode -ne 'builtin'    -and (Test-Path $compLnk)) { Remove-Item $compLnk -Force }
+
+$darkKey = Get-Cfg 'HotkeyDark' 'Ctrl+Alt+F'; $onKey = Get-Cfg 'HotkeyOn' 'Ctrl+Alt+O'
+switch ($mode) {
+    'builtin' {
+        $s = $ws.CreateShortcut($compLnk)
+        $s.TargetPath = "$env:WINDIR\System32\wscript.exe"; $s.Arguments = "`"$dir\companion.vbs`""; $s.WorkingDirectory = $dir; $s.Save()
+        Start-Process wscript.exe -ArgumentList "`"$dir\companion.vbs`""
+        Write-Host "Hotkeys: $darkKey = dark, $onKey = on. Tray icon: green dot = on, red = dark. Starts automatically at sign-in."
+    }
+    'autohotkey' {
+        $s = $ws.CreateShortcut($ahkLnk)
+        $s.TargetPath = $ahkExe; $s.Arguments = "`"$dir\hotkeys.ahk`""; $s.WorkingDirectory = $dir; $s.Save()
+        Start-Process $ahkExe -ArgumentList "`"$dir\hotkeys.ahk`"" -WorkingDirectory $dir
+        Write-Host "AutoHotkey hotkeys: $darkKey = dark, $onKey = on (start automatically at sign-in)."
+    }
+    'windows' { Write-Host "Windows hotkeys: $hkDark = dark, $hkOn = on." }
+    default   { Write-Host 'No hotkeys (Hotkeys=none). Use the desktop shortcuts.' }
 }
 
 # ---------------------------------------------------------------------------
