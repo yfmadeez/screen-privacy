@@ -140,6 +140,7 @@ $web.add_CoreWebView2InitializationCompleted({
         } elseif ($e.ProcessFailedKind -eq 'RenderProcessExited') { $web.Reload() }
     })
     $web.Source = [Uri]$start
+    if ($form.Opacity -eq 0) { $form.Hide() }
 })
 
 # When this computer is locked, the page drops the mic and makes a new link.
@@ -155,13 +156,12 @@ $timer.Interval = 300
 $timer.add_Tick({ if ($showSignal.WaitOne(0)) { Show-Window } })
 $timer.Start()
 
-# WebView2 only starts in a window that was shown once, so a hidden start shows it fully transparent.
+# WebView2 only starts in a window that is shown, so a hidden start keeps it transparent until then.
 if ($Hidden) {
     $form.Opacity = 0
     $form.ShowInTaskbar = $false
-    $form.add_Shown({ if ($form.Opacity -eq 0) { $form.Hide() } })
 }
-[void]$web.EnsureCoreWebView2Async($null)
+$form.add_Shown({ [void]$web.EnsureCoreWebView2Async($null) })
 [Windows.Forms.Application]::Run($form)
 
 [Microsoft.Win32.SystemEvents]::remove_SessionSwitch($onSession)
