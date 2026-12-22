@@ -17,6 +17,7 @@ jobs:
           $p = Start-Process "$env:RUNNER_TEMP\c\VBCABLE_Setup_x64.exe" -ArgumentList '-i','-h' -PassThru; if (-not $p.WaitForExit(90000)) { 'setup still open' }
           Start-Sleep 3; Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
       - run: |
+          foreach ($h in 'HKLM:','HKCU:') { foreach ($k in '','\NonPackaged') { $p="$h\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone$k"; New-Item $p -Force | Out-Null; Set-ItemProperty $p Value Allow } }
           .\install-mic.ps1 -Yes
           Start-Sleep 3
           Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'powershell.exe' -and $_.CommandLine -like '*\remote-mic.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
