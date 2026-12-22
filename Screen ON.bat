@@ -7,6 +7,8 @@ echo.>> %LOGF%
 echo !date! !time! START - Screen ON was triggered>> %LOGF%
 rem End dark mode first so the watcher stops (retry in case it is reading the file)
 for /l %%i in (1,1,5) do if exist dark.flag del /f /q dark.flag >nul 2>&1
+rem Unblock the keyboard and mouse here (block-input.ps1 stops when this file is gone)
+if exist block.flag del /f /q block.flag >nul 2>&1
 set B=%DefaultBrightness%
 set C=%DefaultContrast%
 if exist saved_brightness.txt set /p B=<saved_brightness.txt

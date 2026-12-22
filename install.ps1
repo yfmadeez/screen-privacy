@@ -20,7 +20,8 @@ function Read-Config {
 function Get-Cfg($name, $default) { if ($cfg.ContainsKey($name) -and $cfg[$name] -ne '') { $cfg[$name] } else { $default } }
 function Set-Cfg($name, $value) {
     $text = Get-Content $cfgPath -Raw
-    $text = [regex]::Replace($text, "(?m)^$name=.*$", "$name=$value")
+    if ($text -match "(?m)^$name=") { $text = [regex]::Replace($text, "(?m)^$name=[^\r\n]*", "$name=$value") }
+    else { $text = $text.TrimEnd() + "`r`n$name=$value`r`n" }     # a config.ini from an older version
     Set-Content -Path $cfgPath -Value $text -NoNewline
 }
 function Step($msg) { Write-Host ''; Write-Host "== $msg" -ForegroundColor Cyan }
@@ -147,6 +148,26 @@ if ($mode -ne 'none') {
     $cfg = Read-Config
 }
 
+# ---------------------------------------------------------------------------
+Step 'Block the keyboard and mouse at this PC'
+if ($Yes) {
+    Write-Host "Kept as it is (BlockInput=$(Get-Cfg 'BlockInput' '0'))."
+} else {
+    Write-Host 'Going dark can also block the real keyboard and mouse here, while yours keep working remotely.'
+    Write-Host 'The "screen on" hotkey, locking the PC and Ctrl+Alt+Del always unblock them.'
+    Write-Host '>>> QUESTION: Block them each time you go dark? Type Y or N, then Enter.' -ForegroundColor Yellow
+    Set-Cfg 'BlockInput' $(if ((Read-Host '[Y/N]') -match '^[Yy]') { '1' } else { '0' })
+    $cfg = Read-Config
+}
+if ((Get-Cfg 'BlockInput' '0') -eq '1') {
+    $ok = $false
+    try {
+        $p = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$dir\block-input.ps1`"", '-Test' -Wait -PassThru -WindowStyle Hidden
+        $ok = $p.ExitCode -eq 0
+    } catch { }
+    if (-not $ok) { Write-Host 'Blocking cannot run on this PC (PowerShell is restricted, or security software stopped it). Everything else still works.' -ForegroundColor Yellow }
+}
+
 $desk    = [Environment]::GetFolderPath('Desktop')
 $startup = [Environment]::GetFolderPath('Startup')
 $ahkLnk  = Join-Path $startup 'Screen privacy hotkeys.lnk'
@@ -178,7 +199,8 @@ New-Shortcut (Join-Path $dir  'Go Dark.lnk')    'Screen OFF.bat' ''      "$env:W
 # Stop any running hotkeys.ahk / companion before (re)starting or removing them
 Get-CimInstance Win32_Process | Where-Object {
     ($_.Name -like 'AutoHotkey*' -and $_.CommandLine -like '*hotkeys.ahk*') -or
-    ($_.Name -like 'powershell*' -and $_.CommandLine -like '*companion.ps1*' -and $_.ProcessId -ne $PID)
+    ($_.Name -like 'powershell*' -and $_.CommandLine -like '*companion.ps1*' -and $_.ProcessId -ne $PID) -or
+    ($_.Name -like 'powershell*' -and $_.CommandLine -like '*block-input.ps1*' -and $_.ProcessId -ne $PID)
 } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 
 $compLnk = Join-Path $startup 'Screen privacy companion.lnk'

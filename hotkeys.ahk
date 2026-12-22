@@ -30,9 +30,13 @@ Badge.MarginX := 10, Badge.MarginY := 6
 Badge.SetFont("s10 bold cWhite", "Segoe UI")
 global BadgeLabel := Badge.AddText("", "● " CfgGet("IndicatorText", "SCREEN DARK"))
 BadgeLabel.OnEvent("Click", (*) => PostMessage(0xA1, 2, 0, , "ahk_id " Badge.Hwnd))  ; drag
+; Same spot, shown instead of the first one while the keyboard and mouse here are blocked
+global BadgeLabelBlocked := Badge.AddText("xp yp Hidden", "● " CfgGet("IndicatorText", "SCREEN DARK") " + INPUT BLOCKED")
+BadgeLabelBlocked.OnEvent("Click", (*) => PostMessage(0xA1, 2, 0, , "ahk_id " Badge.Hwnd))
 Badge.SetFont("s10 norm cWhite", "Segoe UI")
 global BadgeClose := Badge.AddText("x+12 yp", "✕")
 BadgeClose.OnEvent("Click", DismissBadge)
+BadgeLabel.GetPos(&lx, , &lw), BadgeClose.Move(lx + lw + 12)
 OnMessage(0x232, SaveBadgePos)   ; WM_EXITSIZEMOVE: remember where it was dragged
 
 ; ---------- tray menu ----------
@@ -40,6 +44,7 @@ A_IconTip := "Screen privacy: checking..."
 A_TrayMenu.Add()
 A_TrayMenu.Add("Go dark", (*) => GoDark())
 A_TrayMenu.Add("Screen on", (*) => GoOn())
+A_TrayMenu.Add("Block/unblock keyboard and mouse here", ToggleBlock)
 A_TrayMenu.Add("Show badge", ShowBadgeAgain)
 A_TrayMenu.Add("Reset badge position", ResetBadgePos)
 
@@ -49,12 +54,33 @@ CheckMonitor()
 GoDark(*) {
     Run('cmd /c "' Dir '\Screen OFF.bat"', Dir, "Hide")
     SetState(true)
-    SetTimer(CheckMonitor, -4000)
+    SetTimer(CheckSoon, -4000)
 }
 GoOn(*) {
     Run('cmd /c "' Dir '\Screen ON.bat"', Dir, "Hide")
     SetState(false)
-    SetTimer(CheckMonitor, -4000)
+    SetTimer(CheckSoon, -4000)
+}
+
+; A one-time check. Its own function, because reusing CheckMonitor would end the regular checks.
+CheckSoon() => CheckMonitor()
+
+ToggleBlock(*) {
+    if FileExist(Dir "\block.flag")
+        FileDelete(Dir "\block.flag")
+    else {
+        FileAppend("1", Dir "\block.flag")
+        Run('cmd /c "' Dir '\block-input.bat"', Dir, "Hide")
+    }
+    SetTimer(CheckSoon, -4000)
+}
+
+; block-input.ps1 keeps this event alive only while it is really blocking
+IsBlocked() {
+    h := DllCall("OpenEvent", "UInt", 0x100000, "Int", 0, "Str", "Local\ScreenPrivacyInputBlocked", "Ptr")
+    if h
+        DllCall("CloseHandle", "Ptr", h)
+    return h != 0
 }
 
 CheckMonitor() {
@@ -78,7 +104,14 @@ SetState(dark) {
     if (dark && !IsDark)
         Dismissed := false          ; a new dark period shows the badge again
     IsDark := dark
-    A_IconTip := dark ? "Screen privacy: monitor is DARK" : "Screen privacy: monitor is ON"
+    blocked := IsBlocked()
+    A_IconTip := (dark ? "Screen privacy: monitor is DARK" : "Screen privacy: monitor is ON") (blocked ? ", input blocked" : "")
+    if (blocked != BadgeLabelBlocked.Visible) {
+        BadgeLabelBlocked.Visible := blocked, BadgeLabel.Visible := !blocked
+        (blocked ? BadgeLabelBlocked : BadgeLabel).GetPos(&lx, , &lw)
+        BadgeClose.Move(lx + lw + 12)
+        Badge.Hide()        ; shown again below, in its new size
+    }
     if (ShowBadge && dark && !Dismissed) {
         ShowBadgeAt()
         ; the taskbar and other topmost windows can cover it, so bring it back on top

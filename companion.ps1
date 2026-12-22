@@ -107,6 +107,26 @@ function Start-Bat($name) {
 function Invoke-GoDark { Start-Bat 'Screen OFF.bat'; Set-State $true;  $recheck.Stop(); $recheck.Start() }
 function Invoke-GoOn   { Start-Bat 'Screen ON.bat';  Set-State $false; $recheck.Stop(); $recheck.Start() }
 
+function Test-Blocked {
+    # block-input.ps1 keeps this event alive only while it is really blocking
+    $e = $null
+    $found = [System.Threading.EventWaitHandle]::TryOpenExisting('Local\ScreenPrivacyInputBlocked', [ref]$e)
+    if ($e) { $e.Dispose() }
+    return $found
+}
+function Set-Block($on) {
+    if ($on) { Set-Content -Path "$dir\block.flag" -Value '1'; Start-Bat 'block-input.bat' }
+    else     { Remove-Item "$dir\block.flag" -Force -ErrorAction SilentlyContinue }
+    $recheck.Stop(); $recheck.Start()
+}
+function Set-Cfg($name, $value) {
+    $text = Get-Content "$dir\config.ini" -Raw
+    if ($text -match "(?m)^$name=") { $text = [regex]::Replace($text, "(?m)^$name=[^\r\n]*", "$name=$value") }
+    else { $text = $text.TrimEnd() + "`r`n$name=$value`r`n" }
+    Set-Content -Path "$dir\config.ini" -Value $text -NoNewline
+    $cfg[$name] = $value
+}
+
 function Test-Dark {
     # Only our own dark mode counts (dark.flag); Windows' normal display sleep doesn't.
     if (-not (Test-Path "$dir\dark.flag")) { return $false }
@@ -136,6 +156,16 @@ $menu = New-Object System.Windows.Forms.ContextMenuStrip
 $menu.Items.Add('Go dark').Add_Click({ Invoke-GoDark }) | Out-Null
 $menu.Items.Add('Screen on').Add_Click({ Invoke-GoOn }) | Out-Null
 $menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator)) | Out-Null
+$blockNow = $menu.Items.Add('Block keyboard and mouse here')
+$blockNow.Add_Click({ Set-Block (-not $blockNow.Checked) })
+$also = $menu.Items.Add('Going dark also')
+$alsoBlock = $also.DropDownItems.Add('Blocks the keyboard and mouse here')
+$alsoBlock.Add_Click({ try { Set-Cfg 'BlockInput' $(if ($alsoBlock.Checked) { '0' } else { '1' }) } catch { } })
+$menu.Add_Opening({
+    $blockNow.Checked  = Test-Path "$dir\block.flag"
+    $alsoBlock.Checked = (Get-Cfg 'BlockInput' '0') -eq '1'
+})
+$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator)) | Out-Null
 $menu.Items.Add('Show badge').Add_Click({ $script:Dismissed = $false; Set-State $script:IsDark }) | Out-Null
 $menu.Items.Add('Reset badge position').Add_Click({
     if (Test-Path $stateFile) { Remove-Item $stateFile -Force }
@@ -154,7 +184,7 @@ $badge.StartPosition = 'Manual'
 $badge.BackColor = [System.Drawing.Color]::FromArgb(176, 0, 32)
 
 $label = New-Object System.Windows.Forms.Label
-$label.Text = [string][char]0x25CF + ' ' + (Get-Cfg 'IndicatorText' 'SCREEN DARK')
+$badgeText = [string][char]0x25CF + ' ' + (Get-Cfg 'IndicatorText' 'SCREEN DARK')
 $label.ForeColor = [System.Drawing.Color]::White
 $label.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)
 $label.AutoSize = $true
@@ -168,9 +198,14 @@ $close.AutoSize = $true
 $close.Cursor = [System.Windows.Forms.Cursors]::Hand
 
 $badge.Controls.AddRange(@($label, $close))
-$lp = $label.PreferredSize; $cp = $close.PreferredSize
-$close.Location = New-Object System.Drawing.Point((10 + $lp.Width + 12), 6)
-$badge.ClientSize = New-Object System.Drawing.Size((10 + $lp.Width + 12 + $cp.Width + 10), ([Math]::Max($lp.Height, $cp.Height) + 12))
+function Set-BadgeText($text) {
+    if ($label.Text -eq $text -and $close.Left -gt 0) { return }
+    $label.Text = $text
+    $lp = $label.PreferredSize; $cp = $close.PreferredSize
+    $close.Location = New-Object System.Drawing.Point((10 + $lp.Width + 12), 6)
+    $badge.ClientSize = New-Object System.Drawing.Size((10 + $lp.Width + 12 + $cp.Width + 10), ([Math]::Max($lp.Height, $cp.Height) + 12))
+    if ($badge.Visible) { $badge.Location = Get-BadgeLocation }     # the size changed, so keep it on screen
+}
 
 $drag = {
     param($s, $e)
@@ -214,7 +249,9 @@ function Set-State($dark) {
     if ($dark -and -not $script:IsDark) { $script:Dismissed = $false }   # a new dark period shows it again
     $script:IsDark = $dark
     $tray.Icon = if ($dark) { $iconDark } else { $iconOn }
-    $tray.Text = if ($dark) { 'Screen privacy: monitor is DARK' } else { 'Screen privacy: monitor is ON' }
+    $blocked = Test-Blocked
+    $tray.Text = $(if ($dark) { 'Screen privacy: monitor is DARK' } else { 'Screen privacy: monitor is ON' }) + $(if ($blocked) { ', input blocked' })
+    Set-BadgeText ($badgeText + $(if ($blocked) { ' + INPUT BLOCKED' }))
     if ($showBadge -and $dark -and -not $script:Dismissed) {
         if (-not $badge.Visible) { $badge.Location = Get-BadgeLocation; $badge.Show() }
         # the taskbar and other topmost windows can cover it, so bring it back on top

@@ -1,0 +1,40 @@
+name: Block input
+on:
+  push:
+    paths: ['block-input.*', 'companion.*', 'hotkeys.ahk', 'install.ps1', 'uninstall.*', 'load-config.bat', 'Screen O*.bat', 'config.ini', 'tests/block-input.tests.ps1', '.github/workflows/block-input.yml']
+permissions:
+  contents: read
+jobs:
+  blocking:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: powershell   # Windows PowerShell 5.1, the one every PC has
+    steps:
+      - uses: actions/checkout@v5
+      - name: Block input
+        run: .\tests\block-input.tests.ps1
+  setup:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v5
+      - name: Installer and uninstaller
+        run: |
+          (Get-Content config.ini) -notmatch '^BlockInput=' | Set-Content config.ini   # like an older config.ini
+          .\install.ps1 -Yes
+          .\uninstall.ps1
+          if (Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'powershell*' -and $_.CommandLine -match 'block-input\.ps1|companion\.ps1' }) { throw 'Something was left running' }
+      - name: AutoHotkey script loads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo AutoHotkey/AutoHotkey --pattern 'AutoHotkey_2*.zip' --output $env:RUNNER_TEMP\ahk.zip
+          Expand-Archive $env:RUNNER_TEMP\ahk.zip $env:RUNNER_TEMP\ahk
+          $p = Start-Process $env:RUNNER_TEMP\ahk\AutoHotkey64.exe -ArgumentList '/ErrorStdOut', '/validate', 'hotkeys.ahk' -Wait -PassThru -RedirectStandardError $env:RUNNER_TEMP\ahk.txt
+          Get-Content $env:RUNNER_TEMP\ahk.txt
+          if ($p.ExitCode) { throw 'hotkeys.ahk has an error' }

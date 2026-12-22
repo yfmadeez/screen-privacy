@@ -15,3 +15,6 @@ if "%Standby%"=="1" ControlMyMonitor.exe /SetValue "%Monitor%" D6 %StandbyValue%
 rem Mark dark mode on (a new token stops any older watcher) and start the watcher
 echo %random%%random%> dark.flag
 if "%KeepDark%"=="1" wscript.exe "%~dp0run-hidden.vbs" "keep-dark.bat"
+if not "%BlockInput%"=="1" exit /b
+echo 1> block.flag
+wscript.exe "%~dp0run-hidden.vbs" "block-input.bat"

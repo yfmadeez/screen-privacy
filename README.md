@@ -12,6 +12,7 @@ It works by talking to the monitor itself over **DDC/CI**, the same channel the 
 - **Hotkeys you choose:** the installer asks for your own key combinations (the defaults are `Ctrl+Alt+F` for dark and `Ctrl+Alt+O` for on).
 - **Automatic restore:** the screen comes back on when the PC is locked, unlocked or signed in to.
 - **Keep dark:** if someone wakes the monitor with its buttons, it goes dark again within a few seconds, with an optional pop-up alert and log.
+- **Block the keyboard and mouse at the PC (optional):** going dark can also stop anyone at the desk from typing or clicking, in the same click. It works with Chrome Remote Desktop too, which has no such option. See [Block the keyboard and mouse](#block-the-keyboard-and-mouse).
 - **On-screen badge:** a small "● SCREEN DARK" badge shows *you* (through the remote session) that the monitor is really off. You can drag it, close it with ✕, and it remembers where you put it.
 - **Tray icon:** a green dot when the screen is on, red when it's dark, with a menu (Go dark, Screen on, Show badge, Reset badge position).
 - **Nothing extra to install:** everything runs on what comes with Windows. AutoHotkey is supported but optional.
@@ -33,6 +34,7 @@ It works by talking to the monitor itself over **DDC/CI**, the same channel the 
    - checks that your monitor answers DDC/CI
    - starts the built-in companion (hotkeys, tray icon, badge), or falls back to Windows hotkeys on PCs where PowerShell is restricted
    - asks you to **pick your own hotkeys**. Press Enter to keep the defaults, but choosing your own is recommended: the defaults are public (they're in this README), so anyone who knows them could turn your screen back on.
+   - asks whether going dark should also [block the keyboard and mouse](#block-the-keyboard-and-mouse) at the PC
    - creates the hotkeys, the desktop shortcuts and the automatic-restore task
    - adds **Go Dark** and **Screen ON** to the Start menu
    - offers to open the folder with **Go Dark** selected, so you can right-click it → **Pin to taskbar** (on Windows 11 this may be under *Show more options*). Windows doesn't let installers pin to the taskbar themselves.
@@ -66,6 +68,7 @@ You don't need AutoHotkey. The default **built-in** mode uses only what comes wi
 | Go dark / screen on (shortcuts, taskbar, Start menu) | ✅ | ✅ | ✅ |
 | Automatic restore on lock / unlock / sign-in | ✅ | ✅ | ✅ |
 | Keep dark + wake alert pop-up + wake log | ✅ | ✅ | ✅ |
+| Block the keyboard and mouse here | ✅ | ✅ | ⚠️ needs PowerShell |
 | Your own hotkeys | ✅ instant | ✅ instant | ⚠️ can lag 1–2 s, no `Win` key |
 | "SCREEN DARK" badge (drag, close, remembered spot) | ✅ | ✅ | ❌ |
 | Tray icon with menu | ✅ green/red dot | ✅ | ❌ |
@@ -74,6 +77,25 @@ You don't need AutoHotkey. The default **built-in** mode uses only what comes wi
 - **builtin:** recommended for everyone.
 - **autohotkey:** the same features, if you already use AutoHotkey and prefer it (it uses a little less memory).
 - **windows:** used automatically only on PCs where PowerShell is restricted (some company or public PCs). Everything still works except the badge and tray icon, and the hotkeys may be a bit slower. See *Locked-down PCs*.
+
+## Block the keyboard and mouse
+
+With `BlockInput=1`, going dark also blocks the real keyboard and mouse at the PC, while yours keep working through the remote session. So one click does both. The installer asks about it, and you can change it at any time in the tray menu under **Going dark also**. To block without going dark, use **Block keyboard and mouse here** in the same menu. The badge adds **INPUT BLOCKED** while it is active.
+
+It works with any remote-desktop app that sends input the standard Windows way, as Chrome Remote Desktop does. If an app's input can't be recognised, nothing is blocked and the badge doesn't say it is.
+
+**You can't get locked out:**
+
+- Remote input always keeps working. Blocking only starts once some has arrived.
+- **At the desk:** press your "screen on" hotkey, or press `Ctrl+Alt+Del` and choose *Lock*. Either one unblocks everything.
+- **If the connection drops:** blocking stops after 10 minutes without remote input (`BlockInputTimeout`), and resumes when remote input comes back.
+- **If the tool stops or crashes:** Windows removes the block immediately.
+
+**Limits:**
+
+- While a program running *as administrator* is the active window, Windows doesn't let normal programs block input, so the desk keyboard and mouse can work there.
+- Touchscreens may not be blocked. The power button and `Ctrl+Alt+Del` never are.
+- It keeps passers-by off your session. For real security, lock the PC.
 
 ## Locked-down PCs (company or public computers)
 
@@ -112,6 +134,13 @@ Open `config.ini` in Notepad. Use the format `Name=Value` with no spaces around 
 | `HotkeyDark` | `Ctrl+Alt+F` | Key combination for going dark, for example `Ctrl+Alt+K` or `Ctrl+Shift+F9`. Must include `Ctrl`, `Alt` or `Win` (`Win` doesn't work with `Hotkeys=windows`). The installer asks for it. |
 | `HotkeyOn` | `Ctrl+Alt+O` | Key combination for turning the screen back on. |
 
+### Block the keyboard and mouse
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `BlockInput` | `0` | `1` = going dark also blocks the real keyboard and mouse at this PC. |
+| `BlockInputTimeout` | `10` | Stop blocking after this many minutes without remote input. `0` = never. |
+
 ### Automatic restore (re-run install)
 
 | Setting | Default | Meaning |
@@ -147,7 +176,7 @@ Open `config.ini` in Notepad. Use the format `Name=Value` with no spaces around 
 ## Good to know
 
 - **Who sees the badge?** It's drawn on the real screen. Nobody at the desk sees it, because the monitor is off whenever it shows. If someone wakes the monitor, they'd see it for a few seconds, along with your screen, until *Keep dark* blacks it out again.
-- **Darkening isn't locking.** Someone at the desk can still use the keyboard and mouse, or press the monitor's power button. Screen Privacy hides your screen from people walking past; it can't stop someone who sits down at your desk on purpose.
+- **Darkening isn't locking.** Someone at the desk can still press the monitor's power button, and can use the keyboard and mouse unless you [block them](#block-the-keyboard-and-mouse). Screen Privacy hides your screen from people walking past; it can't stop someone who sits down at your desk on purpose.
 - **Waking takes about 1.5 seconds.** That's the monitor powering its panel up, and no software can skip it. With `Hotkeys=windows`, Windows itself can add a second or two before the script even starts, which is why the built-in mode is the default.
 - **Monitor ignores it?** Turn on DDC/CI in the monitor's menu. Try `StandbyValue=5`, or `Standby=0` for dim-only.
 - **Remote view goes black too?** A few monitors make Windows think they were unplugged when in standby. Set `Standby=0`, or use an HDMI dummy plug.
@@ -169,6 +198,7 @@ Double-click **`uninstall.bat`**. It turns the screen back on, then removes the 
 | `Screen OFF.bat` | Goes dark |
 | `Screen ON.bat` | Turns the screen back on |
 | `keep-dark.bat` | Re-darkens the monitor while dark mode is on |
+| `block-input.ps1` / `block-input.bat` | Blocks the real keyboard and mouse while `block.flag` exists |
 | `companion.ps1` / `companion.vbs` | Built-in mode: hotkeys, badge and tray icon (no extra software) |
 | `hotkeys.ahk` | The same for `Hotkeys=autohotkey` |
 | `load-config.bat`, `run-hidden.vbs`, `notify.vbs` | Helpers |
