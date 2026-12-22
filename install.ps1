@@ -221,5 +221,20 @@ if ($pin -match '^[Yy]') {
     Write-Host 'Right-click "Go Dark" > Pin to taskbar (on Windows 11 it may be under "Show more options").'
 }
 
+Step 'Remote mic (optional)'
+if (Test-Path (Join-Path $dir 'webview2\version.txt')) {
+    Write-Host 'Already set up. Run install-mic.bat to update or repair it.'
+} else {
+    Write-Host 'Lets Slack, Zoom and other apps on this PC hear the mic of the place you are sitting at.'
+    Write-Host '>>> QUESTION: Set up the remote mic too? Type Y or N, then Enter.' -ForegroundColor Yellow
+    $wantMic = if ($Yes) { 'n' } else { Read-Host '[Y/N]' }
+    if ($wantMic -match '^[Yy]') {
+        try { & (Join-Path $dir 'install-mic.ps1') }
+        catch { Write-Host "Could not set up the remote mic: $($_.Exception.Message)" -ForegroundColor Yellow }
+    } else {
+        Write-Host 'Skipped. You can run install-mic.bat at any time.'
+    }
+}
+
 Step 'Done'
 Write-Host 'Desktop shortcuts: "Screen OFF" and "Screen ON". Start menu: "Go Dark", "Screen ON".'

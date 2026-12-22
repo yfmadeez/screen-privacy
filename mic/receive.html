@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; media-src blob: mediastream:; connect-src https: http://localhost:*">
+  <title>Remote Mic</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-role="receive">
+  <main>
+    <h1>Remote Mic</h1>
+    <p class="sub">Lets apps on this computer hear the mic of the place you are sitting at.</p>
+
+    <div id="statusBox">
+      <div id="status" role="status">Starting…</div>
+      <div class="meter"><div id="level"></div></div>
+    </div>
+    <p class="notice" id="warning" hidden></p>
+
+    <button id="copyLink" class="primary big">Copy mic link</button>
+    <button id="newLink" class="big">Make a new link</button>
+    <p class="hint">Open the link in a browser where you are sitting, or scan the picture with your phone. Then click
+      <b>Start mic</b> there. Keep the link private: anyone who has it can connect.</p>
+    <canvas id="qr" role="img" aria-label="QR code of the mic link"></canvas>
+    <label><input type="checkbox" id="keep"> Keep the same link. Only for your own phone or computer: when this is off, the
+      link stops working as soon as this computer is locked.</label>
+
+    <label class="field">Where the mic sound goes
+      <select id="outSelect"></select>
+    </label>
+    <p class="hint">In Slack, Zoom, Teams or any other app on this computer, choose <b>CABLE Output</b> as the microphone.</p>
+  </main>
+  <audio id="player" autoplay></audio>
+  <script src="qrcode.js"></script>
+  <script src="common.js"></script>
+  <script src="receive.js"></script>
+</body>
+</html>

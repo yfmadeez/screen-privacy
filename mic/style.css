@@ -1,0 +1,22 @@
+body { font-family: "Segoe UI", system-ui, sans-serif; font-size: 13px; background: #fff; color: #1c1e21; margin: 0; }
+main { padding: 16px 20px 20px; }
+h1 { margin: 0; font-size: 20px; }
+.sub { margin: 2px 0 14px; color: #5f6368; }
+#statusBox { padding: 12px 14px; border-radius: 8px; background: #f1f3f4; margin-bottom: 14px; }
+#status { font-weight: 600; margin-bottom: 8px; }
+#status.live { color: #188038; }
+#status.muted, #status.error { color: #c5221f; }
+.meter { height: 8px; background: #dadce0; border-radius: 4px; overflow: hidden; }
+#level { height: 100%; width: 0; background: #34a853; transition: width .08s linear; }
+.notice { background: #fef7e0; border: 1px solid #f9d67a; border-radius: 8px; padding: 10px 12px; margin: 0 0 14px; }
+.field { display: block; margin: 16px 0 8px; font-weight: 600; }
+.field input, .field select { display: block; width: 100%; box-sizing: border-box; padding: 8px; margin-top: 4px; font: inherit; font-weight: 400; border: 1px solid #c4c7cc; border-radius: 6px; background: #fff; }
+#codeIn { font-family: Consolas, monospace; }
+label { display: inline-block; margin: 0 14px 4px 0; }
+button { padding: 8px 14px; font: inherit; border: 1px solid #c4c7cc; border-radius: 6px; background: #fff; cursor: pointer; margin-right: 6px; }
+button.primary { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+button:disabled { opacity: .5; cursor: default; }
+.hint { color: #5f6368; margin: 8px 0 0; }
+.big { font-size: 15px; padding: 10px 18px; margin-bottom: 6px; }
+#qr { display: block; margin: 12px 0; width: 180px; height: 180px; image-rendering: pixelated; }
+@media (min-width: 640px) { body[data-role="send"] main { max-width: 460px; margin: 24px auto; } }

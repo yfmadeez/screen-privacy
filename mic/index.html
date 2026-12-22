@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src https: http://localhost:*">
+  <title>Remote Mic</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-role="send">
+  <main>
+    <h1>Remote Mic</h1>
+    <p class="sub">Sends this device's microphone to your remote computer. Nothing is installed and there is no sign-in.</p>
+
+    <section id="codePanel" hidden>
+      <label class="field">Link or code from Remote Mic on your remote computer
+        <input id="codeIn" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      </label>
+      <button id="useCode" class="primary">Continue</button>
+      <p class="hint" id="codeNote"></p>
+    </section>
+
+    <section id="sendPanel" hidden>
+      <div id="statusBox">
+        <div id="status" role="status">Your mic is off.</div>
+        <div class="meter"><div id="level"></div></div>
+      </div>
+      <p class="notice" id="warning" hidden></p>
+      <button id="connect" class="primary big">Start mic</button>
+      <button id="mute" class="big" disabled>Mute</button>
+      <label class="field">Microphone
+        <select id="micSelect"></select>
+      </label>
+      <label><input type="checkbox" id="optNoise"> Noise suppression</label>
+      <label><input type="checkbox" id="optEcho"> Echo cancellation</label>
+      <p class="hint">Keep this page open while you talk. Closing it turns the mic off.</p>
+    </section>
+  </main>
+  <script src="common.js"></script>
+  <script src="send.js"></script>
+</body>
+</html>

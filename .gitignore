@@ -2,6 +2,8 @@
 ControlMyMonitor.exe
 ControlMyMonitor.chm
 readme.txt
+# Downloaded by install-mic.ps1
+webview2/
 # Runtime state and logs
 dark.flag
 saved_brightness.txt
