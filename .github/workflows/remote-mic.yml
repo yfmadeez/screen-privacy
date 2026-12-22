@@ -12,36 +12,38 @@ jobs:
       run:
         shell: powershell   # Windows PowerShell 5.1, the one every PC has
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install
         run: |
           .\install-mic.ps1 -Yes -SkipCable
           Start-Sleep 5
           if (-not (Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*\remote-mic.ps1*' })) { throw 'The app did not start' }
       - name: Install again over the running app
-        run: .\install-mic.ps1 -Yes -SkipCable
-      - name: Start hidden, with a fake sound card
         run: |
-          Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'powershell.exe' -and $_.CommandLine -like '*\remote-mic.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
-          Start-Sleep 3
+          .\install-mic.ps1 -Yes -SkipCable
+          Start-Sleep 5
+          $apps = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'powershell.exe' -and $_.CommandLine -like '*\remote-mic.ps1*' })
+          if ($apps.Count -ne 1) { throw "Expected one running app, found $($apps.Count)" }
+          Stop-Process -Id $apps[0].ProcessId -Force
+      - name: Connect to the hidden app and listen
+        # One step, because programs started in the background may not outlive their step
+        run: |
           (Get-Content config.ini) -replace '^MicPage=.*', 'MicPage=http://localhost:8080/mic/' | Set-Content config.ini
           Start-Process python -ArgumentList '-m', 'http.server', '8080', '--bind', '127.0.0.1' -WindowStyle Hidden
-          Start-Process powershell -ArgumentList "-NoProfile -STA -ExecutionPolicy Bypass -File .\remote-mic.ps1 -Hidden -DataDir $env:RUNNER_TEMP\mic -BrowserArgs `"--remote-debugging-port=9333 --use-fake-device-for-media-stream`"" -RedirectStandardError "$env:RUNNER_TEMP\app-errors.txt" -RedirectStandardOutput "$env:RUNNER_TEMP\app-output.txt"
-          Start-Sleep 10
-      - name: Connect and listen
-        run: |
+          $app = Start-Process powershell -PassThru -ArgumentList "-NoProfile -STA -ExecutionPolicy Bypass -File .\remote-mic.ps1 -Hidden -DataDir $env:RUNNER_TEMP\mic -BrowserArgs `"--remote-debugging-port=9333 --use-fake-device-for-media-stream`"" -RedirectStandardError "$env:RUNNER_TEMP\app-errors.txt" -RedirectStandardOutput "$env:RUNNER_TEMP\app-output.txt"
           npm install --no-save --prefix $env:RUNNER_TEMP playwright-core@1
           $env:NODE_PATH = "$env:RUNNER_TEMP\node_modules"
+          Start-Sleep 5
           node tests\remote-mic.test.js
-          if ($LASTEXITCODE) { exit 1 }
+          $failed = $LASTEXITCODE
+          Write-Host "App still running: $(-not $app.HasExited)"
+          Get-Content "$env:RUNNER_TEMP\app-*.txt"
+          if ($failed) {
+            Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'powershell|webview2' } | Format-List ProcessId, CommandLine
+            exit 1
+          }
       - name: Uninstall
         run: |
           .\uninstall.ps1
           if (Test-Path "$env:LOCALAPPDATA\ScreenPrivacy") { throw 'Settings were left behind' }
           if (Test-Path "$([Environment]::GetFolderPath('Startup'))\Screen privacy remote mic.lnk") { throw 'The startup shortcut was left behind' }
-      - name: App errors
-        if: always()
-        run: |
-          Get-Content "$env:RUNNER_TEMP\app-*.txt" -ErrorAction SilentlyContinue
-          Get-Process | Where-Object MainWindowTitle | Format-Table Name, MainWindowTitle -AutoSize
-          Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'powershell|webview2' } | Format-List ProcessId, CommandLine
