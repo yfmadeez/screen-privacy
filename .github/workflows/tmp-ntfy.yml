@@ -1,0 +1,13 @@
+name: tmp
+on: {push: {paths: ['.github/workflows/tmp-ntfy.yml']}}
+jobs:
+  x:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          T=spmic-$(openssl rand -hex 16)
+          (timeout 12 curl -sN https://ntfy.sh/$T/sse > sse.txt &) ; sleep 2
+          curl -si -X POST -H 'Origin: http://localhost:8080' -H 'Content-Type: text/plain;charset=UTF-8' --data 'hello one' "https://ntfy.sh/$T?cache=no&firebase=no"
+          echo; echo ---- big; head -c 1500 /dev/urandom | base64 -w0 > b; curl -si -X POST -H 'Origin: http://localhost:8080' --data-binary @b "https://ntfy.sh/$T?cache=no&firebase=no"
+          echo; echo ---- plain; curl -si -X POST -H 'Origin: http://localhost:8080' --data 'hello three' "https://ntfy.sh/$T"
+          sleep 8; echo; echo ---- sse; cut -c1-300 sse.txt
