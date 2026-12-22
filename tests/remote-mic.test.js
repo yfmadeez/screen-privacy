@@ -1,9 +1,36 @@
 'use strict';
 // End-to-end test of the remote mic on Windows, run by .github/workflows/remote-mic.yml.
 // The receiver is the real tray app (reached through its debugging port); the sender is Edge with a
-// fake microphone that beeps. They connect through the real ntfy server.
+// fake microphone that beeps. This script also stands in for the web page's host and for the ntfy
+// server, which refuses messages from GitHub's machines.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
 const { chromium } = require('playwright-core');
 const assert = require('assert');
+
+const listeners = {};
+http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  if (url.pathname.startsWith('/mic/')) {
+    const file = path.join(__dirname, '..', 'mic', path.basename(url.pathname) || 'index.html');
+    res.setHeader('Content-Type', { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }[path.extname(file)]);
+    res.end(fs.readFileSync(file));
+  } else if (req.method === 'POST') {
+    let body = '';
+    req.on('data', (d) => { body += d; });
+    req.on('end', () => {
+      for (const l of listeners[url.pathname] || []) l.write(`data: ${JSON.stringify({ event: 'message', message: body })}\n\n`);
+      res.end();
+    });
+  } else {
+    const topic = url.pathname.replace(/\/sse$/, '');
+    (listeners[topic] = listeners[topic] || []).push(res);
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.write('event: open\ndata: {"event":"open"}\n\n');
+  }
+}).listen(8080);
 
 const text = (p) => p.textContent('#status');
 async function until(p, re, ms = 30000) {
@@ -19,7 +46,7 @@ async function loudest(p) {
 (async () => {
   const app = await chromium.connectOverCDP('http://127.0.0.1:9333');
   const receiver = app.contexts()[0].pages()[0];
-  await until(receiver, /Ready/);
+  await until(receiver, /Ready/, 90000);  // it retries once a minute if it was started before this script
   console.log('Outputs:', await receiver.$$eval('#outSelect option', (o) => o.map((x) => x.label)));
   const link = await receiver.evaluate(() => link());
 
@@ -35,7 +62,6 @@ async function loudest(p) {
   await sender.waitForTimeout(1000);
   assert(await loudest(receiver) <= 2, 'mute is silent');
   await sender.click('#mute');
-  if (process.env.HOLD_SECONDS) await sender.waitForTimeout(1000 * process.env.HOLD_SECONDS);
 
   await receiver.evaluate(() => makeNewLink());
   await until(sender, /ended the connection/);

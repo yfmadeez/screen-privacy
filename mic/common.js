@@ -124,7 +124,8 @@ async function send(msg) {
   const body = await seal(Object.assign({ from: ROLE, t: Date.now() }, msg), channel.key);
   if (body.length > MAX_MESSAGE) throw new Error('The connection details are too long to send.');
   // cache=no, firebase=no: the server passes the message on and does not keep it.
-  const r = await fetch(`${server}/${channel.topic}?cache=no&firebase=no`, { method: 'POST', body });
+  const r = await fetch(`${server}/${channel.topic}?cache=no&firebase=no`, { method: 'POST', body })
+    .catch(() => { throw new Error(`The pairing server (${new URL(server).host}) refused or cannot be reached from this network.`); });
   if (r.status === 429) throw new Error('The pairing server is limiting messages.');
   if (!r.ok) throw new Error(`The pairing server answered with error ${r.status}.`);
 }

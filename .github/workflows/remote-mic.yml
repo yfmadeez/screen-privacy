@@ -28,8 +28,7 @@ jobs:
       - name: Connect to the hidden app and listen
         # One step, because programs started in the background may not outlive their step
         run: |
-          (Get-Content config.ini) -replace '^MicPage=.*', 'MicPage=http://localhost:8080/mic/' | Set-Content config.ini
-          Start-Process python -ArgumentList '-m', 'http.server', '8080', '--bind', '127.0.0.1' -WindowStyle Hidden
+          (Get-Content config.ini) -replace '^MicPage=.*', 'MicPage=http://localhost:8080/mic/' -replace '^MicServer=.*', 'MicServer=http://localhost:8080' | Set-Content config.ini
           $app = Start-Process powershell -PassThru -ArgumentList "-NoProfile -STA -ExecutionPolicy Bypass -File .\remote-mic.ps1 -Hidden -DataDir $env:RUNNER_TEMP\mic -BrowserArgs `"--remote-debugging-port=9333 --use-fake-device-for-media-stream`"" -RedirectStandardError "$env:RUNNER_TEMP\app-errors.txt" -RedirectStandardOutput "$env:RUNNER_TEMP\app-output.txt"
           npm install --no-save --prefix $env:RUNNER_TEMP playwright-core@1
           $env:NODE_PATH = "$env:RUNNER_TEMP\node_modules"
