@@ -11,6 +11,13 @@ set B=%DefaultBrightness%
 set C=%DefaultContrast%
 if exist saved_brightness.txt set /p B=<saved_brightness.txt
 if exist saved_contrast.txt set /p C=<saved_contrast.txt
+rem Fixed normal levels from config.ini, if set, win over the saved ones
+set NB=0
+set NC=0
+set /a NB=NormalBrightness+0 2>nul
+set /a NC=NormalContrast+0 2>nul
+if %NB% GTR 0 set B=%NB%
+if %NC% GTR 0 set C=%NC%
 if "%Standby%"=="1" ControlMyMonitor.exe /SetValue "%Monitor%" D6 1
 echo !time! sent wake command>> %LOGF%
 rem The monitor ignores brightness while it is still waking, so keep trying until it sticks
@@ -25,5 +32,16 @@ if "!R!"=="%B%" goto done
 if !N! GEQ %WakeAttempts% goto done
 goto try
 :done
+rem Same for contrast: keep setting it until the monitor accepts it
+set N=0
+:tryc
+set /a N+=1
 ControlMyMonitor.exe /SetValue "%Monitor%" 12 %C%
+ControlMyMonitor.exe /GetValue "%Monitor%" 12
+set R=!errorlevel!
+echo !time! contrast attempt !N!: reads !R! ^(want %C%^)>> %LOGF%
+if "!R!"=="%C%" goto donec
+if !N! GEQ 10 goto donec
+goto tryc
+:donec
 echo !time! DONE>> %LOGF%

@@ -9,6 +9,7 @@ saved_contrast.txt
 badge-position.ini
 wake-log.txt
 on-timing.log
+level-log.txt
 Go Dark.lnk
 *.bak
 companion-error.log

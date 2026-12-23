@@ -101,6 +101,8 @@ Open `config.ini` in Notepad. Use the format `Name=Value` with no spaces around 
 | `Standby` | `1` | `1` = full blackout (panel standby). `0` = dim only (faster wake, not fully black). |
 | `StandbyValue` | `4` | Power value sent for standby (VCP D6): `4` = standby, `5` = off. Some monitors only accept one of them. |
 | `DarkBrightness` / `DarkContrast` | `0` / `0` | Brightness and contrast while dark. |
+| `NormalBrightness` / `NormalContrast` | *(empty)* | Your normal levels, 1-100. If set, the screen always comes back at exactly these. Empty = whatever the monitor had before going dark. |
+| `LowBrightness` / `LowContrast` | `10` / `30` | If the monitor reports less than this when going dark, the last good saved value is kept and a line is added to `level-log.txt`. `0` = off. Only matters while the normal levels above are empty. |
 | `DefaultBrightness` / `DefaultContrast` | `70` / `50` | Restored if no saved value exists yet. |
 | `WakeAttempts` | `30` | How many times to retry restoring brightness while the monitor wakes (each try takes about 0.3 s). |
 
@@ -153,6 +155,18 @@ Open `config.ini` in Notepad. Use the format `Name=Value` with no spaces around 
 - **Remote view goes black too?** A few monitors make Windows think they were unplugged when in standby. Set `Standby=0`, or use an HDMI dummy plug.
 - **Several monitors?** Set `Monitor` to the one you want. Run `ControlMyMonitor.exe` to see the names.
 - **VBScript:** the shortcuts use small VBScript helpers (`.vbs`) to run without flashing a window. VBScript is part of Windows today, but Microsoft plans to turn it off by default in a future Windows version. If that happens on your PC, it can be turned back on under *Settings → System → Optional features → VBScript*.
+
+## Screen comes back too dim
+
+Going dark remembers the monitor's brightness and contrast, and turning the screen on restores them. If the levels were wrong when they were saved, they come back wrong each time. To fix it for good:
+
+1. Set brightness and contrast with the monitor's own buttons until the picture looks right. Contrast is easy to miss: 75 is a common factory setting, and a low contrast looks just like a dim screen.
+2. Put those numbers in `config.ini` as `NormalBrightness` and `NormalContrast`. The screen now always comes back at those levels.
+
+Still dim? Set `TimingLog=1`, run **Screen ON** and look in `on-timing.log`:
+
+- **The levels it reads match the ones it wants:** the monitor accepted them, so something else is dimming the picture. Check the monitor's picture mode, and *Night light* and *HDR* in the Windows display settings.
+- **They don't match:** the monitor isn't accepting the change. Turn it off and on with its power button, and check that DDC/CI is on in its menu.
 
 ## Uninstall
 
