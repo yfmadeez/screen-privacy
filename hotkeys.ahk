@@ -47,6 +47,10 @@ SetTimer(CheckMonitor, CheckMs)
 CheckMonitor()
 
 GoDark(*) {
+    static last := 0            ; holding the keys down repeats the hotkey: count it once
+    elapsed := A_TickCount - last, last := A_TickCount
+    if (elapsed < 1000)
+        return
     Run('cmd /c "' Dir '\Screen OFF.bat"', Dir, "Hide")
     SetState(true)
     SetTimer(CheckMonitor, -4000)

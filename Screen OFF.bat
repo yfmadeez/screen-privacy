@@ -13,7 +13,6 @@ call :save brightness %B% %DarkBrightness% %LowBrightness%
 call :save contrast %C% %DarkContrast% %LowContrast%
 :darken
 rem Mark dark mode on before darkening, so a crash halfway can't lead to saving dark levels.
-rem (A new token also stops any older watcher.)
 >dark.flag echo %random%%random%
 ControlMyMonitor.exe /SetValue "%Monitor%" 10 %DarkBrightness%
 ControlMyMonitor.exe /SetValue "%Monitor%" 12 %DarkContrast%

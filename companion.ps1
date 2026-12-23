@@ -247,7 +247,7 @@ foreach ($id in 1, 2) {
     $ok = $false
     if ($vk -ne 0) {
         for ($try = 0; $try -lt 5 -and -not $ok; $try++) {
-            $ok = [ScreenPrivacy.Native]::RegisterHotKey($hotkeys.Handle, $id, [uint32]$m, [uint32]$vk)
+            $ok = [ScreenPrivacy.Native]::RegisterHotKey($hotkeys.Handle, $id, [uint32]($m -bor 0x4000), [uint32]$vk)   # 0x4000: holding the keys down counts once
             if (-not $ok) { Start-Sleep -Milliseconds 1000 }
         }
     }

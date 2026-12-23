@@ -4,6 +4,7 @@ ControlMyMonitor.chm
 readme.txt
 # Runtime state and logs
 dark.flag
+watcher.id
 saved_brightness.txt
 saved_contrast.txt
 badge-position.ini

@@ -3,13 +3,24 @@ rem Keeps the monitor dark while dark mode is on. Started by Screen OFF, stopped
 cd /d "%~dp0"
 call load-config.bat
 if not exist dark.flag exit /b
-set /p T=<dark.flag
+rem Only one watcher at a time: the newest one signs watcher.id, and any other sees that and stops
+rem (Creating a folder can only succeed once per name, so two that start together can't share an ID)
+set TRY=0
+:claim
+set /a TRY+=1
+set T=%random%-%random%
+md "%TEMP%\keepdark-%T%" 2>nul
+if errorlevel 1 if %TRY% LSS 50 goto claim
+>watcher.id echo %T%
+set CLAIM=%TEMP%\keepdark-%T%
 set LASTC=
 :loop
 ping -n %KeepDarkPing% 127.0.0.1 >nul
+if defined CLAIM rd "%CLAIM%" 2>nul
+set CLAIM=
 if not exist dark.flag exit /b
 set N=
-set /p N=<dark.flag
+set /p N=<watcher.id
 if not "%N%"=="%T%" exit /b
 set P=1
 if "%Standby%"=="1" (
