@@ -20,7 +20,7 @@ function Read-Config {
 function Get-Cfg($name, $default) { if ($cfg.ContainsKey($name) -and $cfg[$name] -ne '') { $cfg[$name] } else { $default } }
 function Set-Cfg($name, $value) {
     $text = Get-Content $cfgPath -Raw
-    $text = [regex]::Replace($text, "(?m)^$name=.*$", "$name=$value")
+    $text = [regex]::Replace($text, "(?m)^$name=[^\r\n]*", "$name=$value")
     Set-Content -Path $cfgPath -Value $text -NoNewline
 }
 function Step($msg) { Write-Host ''; Write-Host "== $msg" -ForegroundColor Cyan }
@@ -161,9 +161,13 @@ if ($mode -eq 'windows') {
     $hkDark = To-WinHotkey (Get-Cfg 'HotkeyDark' 'Ctrl+Alt+F')
     $hkOn   = To-WinHotkey (Get-Cfg 'HotkeyOn'   'Ctrl+Alt+O')
 }
-function New-Shortcut($path, $bat, $hotkey, $icon) {
+# $alt: use the second copy of wscript.exe that 64-bit Windows has. The taskbar treats two
+# shortcuts to the same program as one button, so "Screen On" needs a different program
+# than "Go Dark" for both to be pinned side by side.
+function New-Shortcut($path, $bat, $hotkey, $icon, [switch]$alt) {
     $s = $ws.CreateShortcut($path)
     $s.TargetPath = "$env:WINDIR\System32\wscript.exe"
+    if ($alt -and (Test-Path "$env:WINDIR\SysWOW64\wscript.exe")) { $s.TargetPath = "$env:WINDIR\SysWOW64\wscript.exe" }
     $s.Arguments = "`"$dir\run-hidden.vbs`" `"$bat`""
     $s.WorkingDirectory = $dir
     $s.Hotkey = $hotkey
@@ -171,9 +175,14 @@ function New-Shortcut($path, $bat, $hotkey, $icon) {
     if ($icon) { $s.IconLocation = $icon }
     $s.Save()
 }
-New-Shortcut (Join-Path $desk 'Screen OFF.lnk') 'Screen OFF.bat' $hkDark "$env:WINDIR\System32\imageres.dll,96"
-New-Shortcut (Join-Path $desk 'Screen ON.lnk')  'Screen ON.bat'  $hkOn   ''
-New-Shortcut (Join-Path $dir  'Go Dark.lnk')    'Screen OFF.bat' ''      "$env:WINDIR\System32\imageres.dll,96"
+# Our own icons (drawn by make-icons.ps1); a stock Windows icon if they are missing
+$iconDark = "$env:WINDIR\System32\imageres.dll,96"; $iconOn = ''
+if (Test-Path "$dir\icons\dark.ico") { $iconDark = "$dir\icons\dark.ico,0" }
+if (Test-Path "$dir\icons\on.ico")   { $iconOn   = "$dir\icons\on.ico,0" }
+New-Shortcut (Join-Path $desk 'Screen OFF.lnk') 'Screen OFF.bat' $hkDark $iconDark
+New-Shortcut (Join-Path $desk 'Screen ON.lnk')  'Screen ON.bat'  $hkOn   $iconOn
+New-Shortcut (Join-Path $dir  'Go Dark.lnk')    'Screen OFF.bat' ''      $iconDark
+New-Shortcut (Join-Path $dir  'Screen On.lnk')  'Screen ON.bat'  ''      $iconOn -alt
 
 # Stop any running hotkeys.ahk / companion before (re)starting or removing them
 Get-CimInstance Win32_Process | Where-Object {
@@ -233,24 +242,46 @@ if ($triggers.Count -gt 0) {
 }
 
 # ---------------------------------------------------------------------------
+Step 'Commands for PowerShell and Command Prompt'
+# Puts the "bin" folder (screen-on.cmd, screen-off.cmd) on your own PATH, so the two commands
+# work from any PowerShell or Command Prompt window. Only this user's PATH is changed.
+try {
+    $bin = Join-Path $dir 'bin'
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+    $raw = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+    $parts = @($raw -split ';' | Where-Object { $_ -and $_.TrimEnd('\') -ne $bin })
+    $key.SetValue('Path', (($parts + $bin) -join ';'), 'ExpandString')
+    $key.Close()
+    # Removing a variable that doesn't exist changes nothing, but makes Windows tell running
+    # programs that the environment changed, so new windows see the new PATH.
+    [Environment]::SetEnvironmentVariable('ScreenPrivacyRefresh', $null, 'User')
+    Write-Host 'Open a NEW PowerShell window, then type:  screen-off  (go dark)   screen-on  (screen back on)'
+} catch {
+    Write-Host "Could not add the commands to your PATH: $($_.Exception.Message)" -ForegroundColor Yellow
+    Write-Host "You can still run them with their full path: `"$dir\bin\screen-on.cmd`""
+}
+
+# ---------------------------------------------------------------------------
 Step 'Start menu and taskbar'
 try {
     $startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Screen Privacy'
     New-Item -ItemType Directory -Path $startMenu -Force | Out-Null
-    New-Shortcut (Join-Path $startMenu 'Go Dark.lnk')   'Screen OFF.bat' '' "$env:WINDIR\System32\imageres.dll,96"
-    New-Shortcut (Join-Path $startMenu 'Screen ON.lnk') 'Screen ON.bat'  '' ''
+    New-Shortcut (Join-Path $startMenu 'Go Dark.lnk')   'Screen OFF.bat' '' $iconDark
+    New-Shortcut (Join-Path $startMenu 'Screen ON.lnk') 'Screen ON.bat'  '' $iconOn
     Write-Host 'Added "Go Dark" and "Screen ON" to the Start menu (type "Go Dark" in Start).'
 } catch {
     Write-Host "Could not add Start menu shortcuts: $($_.Exception.Message)" -ForegroundColor Yellow
 }
 Write-Host ''
 Write-Host 'Windows does not let installers pin to the taskbar, but it takes one click.'
-Write-Host '>>> QUESTION: Open the folder with "Go Dark" selected so you can pin it? Type Y or N, then Enter.' -ForegroundColor Yellow
+Write-Host '>>> QUESTION: Open the folder so you can pin "Go Dark" and "Screen On" to the taskbar? Type Y or N, then Enter.' -ForegroundColor Yellow
 $pin = if ($Yes) { 'n' } else { Read-Host '[Y/N]' }
 if ($pin -match '^[Yy]') {
     Start-Process explorer.exe -ArgumentList "/select,`"$dir\Go Dark.lnk`""
     Write-Host 'Right-click "Go Dark" > Pin to taskbar (on Windows 11 it may be under "Show more options").'
+    Write-Host 'Then do the same with "Screen On", right next to it in that folder.'
 }
 
 Step 'Done'
 Write-Host 'Desktop shortcuts: "Screen OFF" and "Screen ON". Start menu: "Go Dark", "Screen ON".'
+Write-Host 'PowerShell / Command Prompt (new window): screen-off and screen-on.'

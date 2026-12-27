@@ -16,6 +16,7 @@ set KeepDarkSeconds=3
 set WakeAlert=1
 set WakeLog=1
 set TimingLog=0
+set BlackoutFirst=1
 if exist "%~dp0config.ini" for /f "usebackq eol=; tokens=1,* delims==" %%a in ("%~dp0config.ini") do set "%%a=%%b"
 set /a KeepDarkPing=KeepDarkSeconds+1
 set LOGF=nul

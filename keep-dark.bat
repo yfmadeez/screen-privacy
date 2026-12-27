@@ -1,7 +1,8 @@
 @echo off
-rem Keeps the monitor dark while dark mode is on. Started by Screen OFF, stopped by Screen ON.
+rem Keeps the monitor dark while dark mode is on. Started by apply-state.bat, stopped by Screen ON.
 cd /d "%~dp0"
-call load-config.bat
+call "%~dp0load-config.bat"
+set CMM="%~dp0ControlMyMonitor.exe"
 if not exist dark.flag exit /b
 rem Only one watcher at a time: the newest one signs watcher.id, and any other sees that and stops
 rem (Creating a folder can only succeed once per name, so two that start together can't share an ID)
@@ -22,14 +23,16 @@ if not exist dark.flag exit /b
 set N=
 set /p N=<watcher.id
 if not "%N%"=="%T%" exit /b
+rem An on / off request is being carried out right now: leave the monitor to it
+if exist "%~dp0apply.lock" goto loop
 set P=1
 if "%Standby%"=="1" (
-  ControlMyMonitor.exe /GetValue "%Monitor%" D6
+  %CMM% /GetValue "%Monitor%" D6
   call set P=%%errorlevel%%
 )
-ControlMyMonitor.exe /GetValue "%Monitor%" 10
+%CMM% /GetValue "%Monitor%" 10
 set B=%errorlevel%
-ControlMyMonitor.exe /GetValue "%Monitor%" 12
+%CMM% /GetValue "%Monitor%" 12
 set C=%errorlevel%
 if not exist dark.flag exit /b
 if "%Standby%"=="1" if "%P%"=="1" goto redark
@@ -42,12 +45,14 @@ if %C% LEQ %DarkContrast% (
 )
 if "%C%"=="%LASTC%" goto loop
 set LASTC=%C%
-ControlMyMonitor.exe /SetValue "%Monitor%" 12 %DarkContrast%
+%CMM% /SetValue "%Monitor%" 12 %DarkContrast%
 goto loop
 :redark
 if "%WakeLog%"=="1" echo %date% %time% - monitor was turned on, re-darkened>> wake-log.txt
 if "%WakeAlert%"=="1" start "" wscript.exe "%~dp0notify.vbs"
-ControlMyMonitor.exe /SetValue "%Monitor%" 10 %DarkBrightness%
-ControlMyMonitor.exe /SetValue "%Monitor%" 12 %DarkContrast%
-if "%Standby%"=="1" ControlMyMonitor.exe /SetValue "%Monitor%" D6 %StandbyValue%
+if not exist dark.flag exit /b
+if exist "%~dp0apply.lock" goto loop
+set SETS=/SetValue "%Monitor%" 10 %DarkBrightness% /SetValue "%Monitor%" 12 %DarkContrast%
+if "%Standby%"=="1" set SETS=%SETS% /SetValue "%Monitor%" D6 %StandbyValue%
+%CMM% %SETS%
 goto loop

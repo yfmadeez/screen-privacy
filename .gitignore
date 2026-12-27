@@ -12,5 +12,10 @@ wake-log.txt
 on-timing.log
 level-log.txt
 Go Dark.lnk
+Screen On.lnk
 *.bak
 companion-error.log
+request.id
+applied.id
+applied.state
+apply.lock/

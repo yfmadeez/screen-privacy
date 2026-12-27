@@ -47,8 +47,9 @@ You can run `install.bat` again at any time, for example after changing settings
 
 | What | How |
 |---|---|
+| From PowerShell or Command Prompt | Type `screen-off` to go dark and `screen-on` to bring the screen back (open a new window after installing) |
 | Go dark | `Ctrl+Alt+F` (or your own key combination), the **Go Dark** taskbar button, **Go Dark** in the Start menu, or the **Screen OFF** desktop shortcut |
-| Screen back on | `Ctrl+Alt+O` (or your own key combination) or the **Screen ON** desktop shortcut |
+| Screen back on | `Ctrl+Alt+O` (or your own key combination), the **Screen ON** desktop shortcut, or **Screen On** in this folder (you can pin it to the taskbar next to **Go Dark**) |
 | Automatic | Locking, unlocking or signing in turns the screen back on |
 | Badge | Drag to move · ✕ to hide until the next dark period · tray menu → *Show badge* / *Reset badge position* |
 | Tray icon | Green dot = screen on, red = dark. Right-click for the menu. |
@@ -100,6 +101,7 @@ Open `config.ini` in Notepad. Use the format `Name=Value` with no spaces around 
 | `Monitor` | `Primary` | Which monitor to control. Use a ControlMyMonitor monitor name (e.g. `\\.\DISPLAY1\Monitor0`) for a specific one. |
 | `Standby` | `1` | `1` = full blackout (panel standby). `0` = dim only (faster wake, not fully black). |
 | `StandbyValue` | `4` | Power value sent for standby (VCP D6): `4` = standby, `5` = off. Some monitors only accept one of them. |
+| `BlackoutFirst` | `1` | `1` = black out first, then lower brightness and contrast, so the screen is dark in a fraction of a second. `0` = lower the levels first; use it only if your monitor ignores level changes while in standby. |
 | `DarkBrightness` / `DarkContrast` | `0` / `0` | Brightness and contrast while dark. |
 | `NormalBrightness` / `NormalContrast` | *(empty)* | Your normal levels, 1-100. If set, the screen always comes back at exactly these. Empty = whatever the monitor had before going dark. |
 | `LowBrightness` / `LowContrast` | `10` / `30` | If the monitor reports less than this when going dark, the last good saved value is kept and a line is added to `level-log.txt`. `0` = off. Only matters while the normal levels above are empty. |
@@ -180,11 +182,14 @@ Double-click **`uninstall.bat`**. It turns the screen back on, then removes the 
 | `install-fallback.vbs` | Basic installer, used automatically when PowerShell is blocked |
 | `uninstall.bat` / `uninstall.ps1` / `uninstall-fallback.vbs` | Uninstaller, with the same fallback |
 | `config.ini` | All settings |
-| `Screen OFF.bat` | Goes dark |
-| `Screen ON.bat` | Turns the screen back on |
+| `Screen OFF.bat` | Asks for dark |
+| `Screen ON.bat` | Asks for the screen back on |
+| `apply-state.bat` | Does the actual switching, one request at a time, so quick or repeated clicks always end in the state asked for last |
 | `keep-dark.bat` | Re-darkens the monitor while dark mode is on |
 | `companion.ps1` / `companion.vbs` | Built-in mode: hotkeys, badge and tray icon (no extra software) |
 | `hotkeys.ahk` | The same for `Hotkeys=autohotkey` |
+| `bin\screen-on.cmd`, `bin\screen-off.cmd` | The `screen-on` / `screen-off` commands (the installer puts `bin` on your PATH) |
+| `icons\`, `make-icons.ps1` | The shortcut icons, and the script that draws them |
 | `load-config.bat`, `run-hidden.vbs`, `notify.vbs` | Helpers |
 
 ## Credits

@@ -45,6 +45,21 @@ A_TrayMenu.Add("Reset badge position", ResetBadgePos)
 
 SetTimer(CheckMonitor, CheckMs)
 CheckMonitor()
+SetTimer(WatchFlag, 250)
+
+; Dark mode can also be switched from outside (PowerShell commands, shortcuts, the lock task):
+; watch dark.flag so the badge follows at once instead of at the next check.
+WatchFlag() {
+    static last := -1
+    now := FileExist(Dir "\dark.flag") ? 1 : 0
+    if (now = last)
+        return
+    if (last != -1) {
+        SetState(now = 1)
+        SetTimer(CheckMonitor, -4000)
+    }
+    last := now
+}
 
 GoDark(*) {
     static last := 0            ; holding the keys down repeats the hotkey: count it once

@@ -111,7 +111,11 @@ function Test-Dark {
     # Only our own dark mode counts (dark.flag); Windows' normal display sleep doesn't.
     if (-not (Test-Path "$dir\dark.flag")) { return $false }
     $value = if ($standby) { 'D6' } else { '10' }
-    $p = Start-Process "$dir\ControlMyMonitor.exe" -ArgumentList '/GetValue', "`"$monitor`"", $value -Wait -PassThru -WindowStyle Hidden
+    # Started directly (not with Start-Process -Wait, which adds about a second each time)
+    $psi = New-Object System.Diagnostics.ProcessStartInfo "$dir\ControlMyMonitor.exe", "/GetValue `"$monitor`" $value"
+    $psi.UseShellExecute = $false
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $p.WaitForExit()
     if ($standby) { return $p.ExitCode -ne 1 }      # D6: 1 = on, anything else = off / no answer
     return $p.ExitCode -le $darkBright
 }
@@ -272,7 +276,24 @@ $recheck = New-Object System.Windows.Forms.Timer      # one quick confirmation a
 $recheck.Interval = 4000
 $recheck.Add_Tick({ $recheck.Stop(); try { Set-State (Test-Dark) } catch { } })
 
+# Dark mode can also be switched from outside (PowerShell commands, shortcuts, the lock task):
+# watch dark.flag so the badge and tray icon follow at once instead of at the next check.
+$script:FlagSeen = Test-Path "$dir\dark.flag"
+$flagTimer = New-Object System.Windows.Forms.Timer
+$flagTimer.Interval = 250
+$flagTimer.Add_Tick({
+    try {
+        $now = Test-Path "$dir\dark.flag"
+        if ($now -ne $script:FlagSeen) {
+            $script:FlagSeen = $now
+            Set-State $now
+            $recheck.Stop(); $recheck.Start()
+        }
+    } catch { }
+})
+
 Set-State (Test-Dark)
 $timer.Start()
+$flagTimer.Start()
 [System.Windows.Forms.Application]::Run()
 $mutex.ReleaseMutex()
