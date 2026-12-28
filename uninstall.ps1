@@ -7,7 +7,7 @@ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*keep-dark.
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 Unregister-ScheduledTask -TaskName 'Screen Privacy - restore' -Confirm:$false -ErrorAction SilentlyContinue
 $desk = [Environment]::GetFolderPath('Desktop'); $startup = [Environment]::GetFolderPath('Startup')
-foreach ($f in (Join-Path $desk 'Screen OFF.lnk'), (Join-Path $desk 'Screen ON.lnk'), (Join-Path $startup 'Screen privacy hotkeys.lnk'), (Join-Path $startup 'Screen privacy companion.lnk'), (Join-Path $dir 'Go Dark.lnk'), (Join-Path $dir 'Screen On.lnk'), (Join-Path $dir 'dark.flag'), (Join-Path $dir 'request.id'), (Join-Path $dir 'applied.id'), (Join-Path $dir 'applied.state'), (Join-Path $dir 'watcher.id')) {
+foreach ($f in (Join-Path $desk 'Screen OFF.lnk'), (Join-Path $desk 'Screen ON.lnk'), (Join-Path $startup 'Screen privacy hotkeys.lnk'), (Join-Path $startup 'Screen privacy companion.lnk'), (Join-Path $dir 'Go Dark.lnk'), (Join-Path $dir 'Screen On.lnk'), (Join-Path $dir 'dark.flag'), (Join-Path $dir 'request.id'), (Join-Path $dir 'applied.id'), (Join-Path $dir 'applied.state'), (Join-Path $dir 'watcher.id'), (Join-Path $dir 'apply.lck')) {
     if (Test-Path $f) { Remove-Item $f -Force }
 }
 # Take the screen-on / screen-off commands off this user's PATH again

@@ -101,7 +101,7 @@ Open `config.ini` in Notepad. Use the format `Name=Value` with no spaces around 
 | `Monitor` | `Primary` | Which monitor to control. Use a ControlMyMonitor monitor name (e.g. `\\.\DISPLAY1\Monitor0`) for a specific one. |
 | `Standby` | `1` | `1` = full blackout (panel standby). `0` = dim only (faster wake, not fully black). |
 | `StandbyValue` | `4` | Power value sent for standby (VCP D6): `4` = standby, `5` = off. Some monitors only accept one of them. |
-| `BlackoutFirst` | `1` | `1` = black out first, then lower brightness and contrast, so the screen is dark in a fraction of a second. `0` = lower the levels first; use it only if your monitor ignores level changes while in standby. |
+| `BlackoutFirst` | `1` | `1` = black out first, then lower brightness and contrast, so the screen is dark as soon as possible (fastest when both normal levels below are set, because then nothing has to be read first). `0` = lower the levels first; use it only if your monitor ignores level changes while in standby. |
 | `DarkBrightness` / `DarkContrast` | `0` / `0` | Brightness and contrast while dark. |
 | `NormalBrightness` / `NormalContrast` | *(empty)* | Your normal levels, 1-100. If set, the screen always comes back at exactly these. Empty = whatever the monitor had before going dark. |
 | `LowBrightness` / `LowContrast` | `10` / `30` | If the monitor reports less than this when going dark, the last good saved value is kept and a line is added to `level-log.txt`. `0` = off. Only matters while the normal levels above are empty. |

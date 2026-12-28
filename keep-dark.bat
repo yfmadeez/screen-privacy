@@ -3,6 +3,7 @@ rem Keeps the monitor dark while dark mode is on. Started by apply-state.bat, st
 cd /d "%~dp0"
 call "%~dp0load-config.bat"
 set CMM="%~dp0ControlMyMonitor.exe"
+set LOCK=%~dp0apply.lck
 if not exist dark.flag exit /b
 rem Only one watcher at a time: the newest one signs watcher.id, and any other sees that and stops
 rem (Creating a folder can only succeed once per name, so two that start together can't share an ID)
@@ -15,6 +16,7 @@ if errorlevel 1 if %TRY% LSS 50 goto claim
 >watcher.id echo %T%
 set CLAIM=%TEMP%\keepdark-%T%
 set LASTC=
+set MISS=0
 :loop
 ping -n %KeepDarkPing% 127.0.0.1 >nul
 if defined CLAIM rd "%CLAIM%" 2>nul
@@ -24,12 +26,23 @@ set N=
 set /p N=<watcher.id
 if not "%N%"=="%T%" exit /b
 rem An on / off request is being carried out right now: leave the monitor to it
-if exist "%~dp0apply.lock" goto loop
+call :busy
+if defined BUSY goto loop
 set P=1
 if "%Standby%"=="1" (
   %CMM% /GetValue "%Monitor%" D6
   call set P=%%errorlevel%%
 )
+rem 1 = on, 2 to 5 = asleep, 0 = no answer. Asleep is dark, whatever the brightness says: some
+rem monitors ignore level changes in standby and keep reporting the normal ones.
+if %P% GEQ 2 (
+  set MISS=0
+  goto loop
+)
+rem No answer can be a monitor that is just busy: only go by the brightness if it keeps happening
+if "%P%"=="1" set MISS=0
+if "%P%"=="0" set /a MISS+=1
+if "%P%"=="0" if %MISS% LSS 2 goto loop
 %CMM% /GetValue "%Monitor%" 10
 set B=%errorlevel%
 %CMM% /GetValue "%Monitor%" 12
@@ -51,8 +64,19 @@ goto loop
 if "%WakeLog%"=="1" echo %date% %time% - monitor was turned on, re-darkened>> wake-log.txt
 if "%WakeAlert%"=="1" start "" wscript.exe "%~dp0notify.vbs"
 if not exist dark.flag exit /b
-if exist "%~dp0apply.lock" goto loop
+call :busy
+if defined BUSY goto loop
 set SETS=/SetValue "%Monitor%" 10 %DarkBrightness% /SetValue "%Monitor%" 12 %DarkContrast%
 if "%Standby%"=="1" set SETS=%SETS% /SetValue "%Monitor%" D6 %StandbyValue%
 %CMM% %SETS%
 goto loop
+
+:busy
+rem apply-state.bat keeps apply.lck open while it works, so then we can't open it
+set BUSY=1
+2>nul (
+  9>"%LOCK%" (
+    set BUSY=
+  )
+)
+exit /b

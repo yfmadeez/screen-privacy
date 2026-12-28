@@ -6,32 +6,46 @@ rem request, so clicking on / off quickly (or twice) can never leave the monitor
 cd /d "%~dp0"
 call "%~dp0load-config.bat"
 set CMM="%~dp0ControlMyMonitor.exe"
-set LOCK=%~dp0apply.lock
+set LOCK=%~dp0apply.lck
+rem Fixed normal levels from config.ini (0 = not set)
+set NB=0
+set NC=0
+set /a NB=NormalBrightness+0 2>nul
+set /a NC=NormalContrast+0 2>nul
 echo.>> %LOGF%
 echo %date% %time% START>> %LOGF%
 
-rem ---------- wait for our turn (creating a folder can only succeed for one at a time) ----------
+rem ---------- wait for our turn ----------
+rem Only one script at a time can hold apply.lck open for writing. Windows closes it when the
+rem script ends, also after a crash, so a turn can never be left behind (the file itself stays).
+set GOT=
+set WATCH=
 set W=0
-:lock
-md "%LOCK%" 2>nul
-if not errorlevel 1 goto locked
+:turn
+2>nul (
+  9>"%LOCK%" (
+    call :work
+    set GOT=1
+  )
+)
+if defined GOT goto finished
 set /a W+=1
-if %W% GEQ 150 goto steal
+rem Still busy after more than a minute: give up. Whoever has the turn does the newest request too.
+if %W% GEQ 300 exit /b
 %CMM% /Wait 200
-goto lock
-:steal
-rem Nobody keeps a turn this long (about 40 s): it was left behind by a crash. Take it.
-rd "%LOCK%" 2>nul
-set W=0
-goto lock
+goto turn
+:finished
+rem Started only after our turn has ended, so the watcher can never hold the lock
+if defined WATCH if exist dark.flag wscript.exe "%~dp0run-hidden.vbs" "keep-dark.bat"
+exit /b
 
-:locked
+:work
 rem Whoever had the turn before us may already have done the newest request
 set REQ=
 if exist request.id set /p REQ=<request.id
 set DONE=
 if exist applied.id set /p DONE=<applied.id
-if defined REQ if "%REQ%"=="%DONE%" goto release
+if defined REQ if "%REQ%"=="%DONE%" exit /b
 
 :again
 set REQ=
@@ -46,18 +60,22 @@ rem applied.state says what the monitor's levels are right now. If they are alre
 rem ones (asked twice, or a crash), they are not the normal picture, so don't save them.
 set HAVE=
 if exist applied.state set /p HAVE=<applied.state
->applied.state echo dark
-rem Black out first: one command, so the screen is dark in a fraction of a second. The levels
-rem are read and lowered afterwards, while the panel is already off.
-if "%Standby%"=="1" if "%BlackoutFirst%"=="1" %CMM% /SetValue "%Monitor%" D6 %StandbyValue%
-if "%HAVE%"=="dark" goto darken
+if "%HAVE%"=="dark" goto blackout
+rem Both normal levels are fixed in config.ini: nothing to remember, so go dark at once
+if %NB% GTR 0 if %NC% GTR 0 goto blackout
+rem Read the normal levels while the monitor is still on: some monitors don't answer, or answer
+rem with wrong values, once they are in standby
 %CMM% /GetValue "%Monitor%" 10
 set B=%errorlevel%
 %CMM% /GetValue "%Monitor%" 12
 set C=%errorlevel%
 call :save brightness %B% %DarkBrightness% %LowBrightness%
 call :save contrast %C% %DarkContrast% %LowContrast%
-:darken
+
+:blackout
+>applied.state echo dark
+rem Black out before lowering the levels, so the screen is dark as soon as possible
+if "%Standby%"=="1" if "%BlackoutFirst%"=="1" %CMM% /SetValue "%Monitor%" D6 %StandbyValue%
 rem One call for everything that is left (each separate call costs time)
 set SETS=/SetValue "%Monitor%" 10 %DarkBrightness% /SetValue "%Monitor%" 12 %DarkContrast%
 if "%Standby%"=="1" set SETS=%SETS% /SetValue "%Monitor%" D6 %StandbyValue%
@@ -69,7 +87,7 @@ set N=0
 set /a N+=1
 %CMM% /GetValue "%Monitor%" D6
 set R=%errorlevel%
-echo %time% power check %N%: reads %R%>> %LOGF%
+>>%LOGF% echo %time% power check %N%: reads %R%
 if not "%R%"=="1" goto check
 if not exist dark.flag goto check
 if %N% GEQ 5 goto check
@@ -84,10 +102,6 @@ set C=%DefaultContrast%
 if exist saved_brightness.txt set /p B=<saved_brightness.txt
 if exist saved_contrast.txt set /p C=<saved_contrast.txt
 rem Fixed normal levels from config.ini, if set, win over the saved ones
-set NB=0
-set NC=0
-set /a NB=NormalBrightness+0 2>nul
-set /a NC=NormalContrast+0 2>nul
 if %NB% GTR 0 set B=%NB%
 if %NC% GTR 0 set C=%NC%
 if "%Standby%"=="1" %CMM% /SetValue "%Monitor%" D6 1
@@ -127,7 +141,7 @@ set /a N+=1
 if exist dark.flag goto again
 %CMM% /GetValue "%Monitor%" D6
 set R=%errorlevel%
-echo %time% power check %N%: reads %R%>> %LOGF%
+>>%LOGF% echo %time% power check %N%: reads %R%
 if "%R%"=="1" goto ondone
 if %N% GEQ 8 goto ondone
 %CMM% /SetValue "%Monitor%" D6 1
@@ -144,9 +158,7 @@ if exist request.id set /p NOW=<request.id
 if not "%NOW%"=="%REQ%" goto again
 if defined REQ >applied.id echo %REQ%
 echo %time% DONE>> %LOGF%
-if exist dark.flag if "%KeepDark%"=="1" wscript.exe "%~dp0run-hidden.vbs" "keep-dark.bat"
-:release
-rd "%LOCK%" 2>nul
+if "%KeepDark%"=="1" set WATCH=1
 exit /b
 
 :save

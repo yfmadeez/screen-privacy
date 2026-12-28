@@ -18,4 +18,4 @@ companion-error.log
 request.id
 applied.id
 applied.state
-apply.lock/
+apply.lck
